@@ -7,8 +7,8 @@ export class UserResponse {
     @ApiProperty({ type: String })
     name!: string;
 
-    @ApiProperty({ type: 'integer' })
-    age!: number;
+    @ApiProperty({ type: 'integer', nullable: true })
+    age!: number | null;
 
     @ApiProperty({ type: String, format: 'email' })
     email!: string;

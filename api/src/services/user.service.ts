@@ -14,14 +14,14 @@ export class UserService {
     }
 
     create(
-        data: { name: string; age: number; email: string; passwordHash: string },
+        data: { name: string; age?: number; email: string; passwordHash: string },
     ): Promise<User> {
         return User.create(data);
     }
 
     async update(
         id: string,
-        data: { name?: string; age?: number; email?: string },
+        data: { name?: string; age?: number | null; email?: string },
     ): Promise<User | null> {
         const user = await User.findByPk(id);
         if (!user) {

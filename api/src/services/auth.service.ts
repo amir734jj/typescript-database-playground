@@ -37,10 +37,10 @@ export class AuthService {
     ) {}
 
     async register(
-        data: { name: string; age: number; email: string; password: string },
+        data: { name: string; age?: number; email: string; password: string },
     ): Promise<User> {
         const { password, ...profile } = data;
-        const passwordHash = await bcrypt.hash(password, 12);
+        const passwordHash = await bcrypt.hash(password, 10);
         return this.sequelize.transaction(async () => {
             if (await this.users.findByEmail(data.email)) {
                 throw new ConflictException('An account with this email already exists.');

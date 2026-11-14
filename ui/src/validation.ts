@@ -19,8 +19,8 @@ const email = z
 
 const password = z
   .string({ error: "Password is required." })
-  .refine((value) => [...value].length >= 12, {
-    error: "Password must contain at least 12 characters.",
+  .refine((value) => [...value].length >= 10, {
+    error: "Password must contain at least 10 characters.",
   })
   .refine((value) => new TextEncoder().encode(value).length <= 72, {
     error: "Password must not exceed 72 UTF-8 bytes.",
@@ -42,11 +42,22 @@ export const loginSchema = z.object({ email, password });
 
 export const profileSchema = z.object({
   name: requiredText("Name", 100),
-  age,
+  age: z.union([z.literal("").transform(() => null), age]),
   email,
 });
 
-export const registerSchema = profileSchema.extend({ password });
+export const registerSchema = z
+  .object({
+    name: requiredText("Name", 100),
+    email,
+    password,
+    confirmPassword: z.string().min(1, "Confirm your password."),
+  })
+  .refine((value) => value.password === value.confirmPassword, {
+    path: ["confirmPassword"],
+    error: "Passwords do not match.",
+  })
+  .transform(({ confirmPassword: _confirmPassword, ...data }) => data);
 
 export const projectSchema = z.object({
   name: requiredText("Project name", 200),

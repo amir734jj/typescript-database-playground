@@ -33,11 +33,12 @@ export class RegisterRequest {
     @Length(1, 100)
     name!: string;
 
-    @ApiProperty({ type: 'integer', minimum: 0, maximum: 130 })
+    @ApiPropertyOptional({ type: 'integer', minimum: 0, maximum: 130 })
+    @ValidateIf((_object, value) => value !== undefined)
     @IsInt()
     @Min(0)
     @Max(130)
-    age!: number;
+    age?: number;
 
     @ApiProperty({ type: String, format: 'email', maxLength: 254 })
     @Transform(normalizeEmail)
@@ -45,9 +46,9 @@ export class RegisterRequest {
     @MaxLength(254)
     email!: string;
 
-    @ApiProperty({ type: String, format: 'password', minLength: 12, maxLength: 72 })
+    @ApiProperty({ type: String, format: 'password', minLength: 10, maxLength: 72 })
     @IsString()
-    @MinLength(12)
+    @MinLength(10)
     @MaxLength(72)
     @Validate(PasswordByteLength)
     password!: string;
@@ -60,9 +61,9 @@ export class LoginRequest {
     @MaxLength(254)
     email!: string;
 
-    @ApiProperty({ type: String, format: 'password', minLength: 12, maxLength: 72 })
+    @ApiProperty({ type: String, format: 'password', minLength: 10, maxLength: 72 })
     @IsString()
-    @MinLength(12)
+    @MinLength(10)
     @MaxLength(72)
     @Validate(PasswordByteLength)
     password!: string;
@@ -76,12 +77,12 @@ export class UpdateUserRequest {
     @Length(1, 100)
     name?: string;
 
-    @ApiPropertyOptional({ type: 'integer', minimum: 0, maximum: 130 })
-    @ValidateIf((_object, value) => value !== undefined)
+    @ApiPropertyOptional({ type: 'integer', minimum: 0, maximum: 130, nullable: true })
+    @ValidateIf((_object, value) => value !== undefined && value !== null)
     @IsInt()
     @Min(0)
     @Max(130)
-    age?: number;
+    age?: number | null;
 
     @ApiPropertyOptional({ type: String, format: 'email', maxLength: 254 })
     @ValidateIf((_object, value) => value !== undefined)

@@ -1,7 +1,13 @@
 import { isAxiosError, isCancel } from "axios";
-import { useCallback, useLayoutEffect, useMemo, useState } from "preact/hooks";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useState,
+} from "preact/hooks";
 import { useAuthStore } from "../state/auth";
-import _ from 'lodash';
+import _ from "lodash";
 
 function errorMessage(failure: unknown): string {
   if (isAxiosError<{ error?: unknown }>(failure)) {
@@ -21,6 +27,13 @@ export function useRequest() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const controller = useMemo(() => new AbortController(), []);
+  const clearError = useCallback(() => setError(""), []);
+
+  useEffect(() => {
+    if (!notice) return;
+    const timeout = setTimeout(() => setNotice(""), 4000);
+    return () => clearTimeout(timeout);
+  }, [notice]);
 
   useLayoutEffect(() => () => controller.abort(), [controller]);
 
@@ -57,5 +70,5 @@ export function useRequest() {
     [controller],
   );
 
-  return { busy: pending > 0, error, notice, runRequest };
+  return { busy: pending > 0, error, notice, runRequest, clearError };
 }

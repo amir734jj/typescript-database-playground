@@ -15,11 +15,11 @@ export interface RegisterRequest {
    * @minimum 0
    * @maximum 130
    */
-  age: number;
+  age?: number;
   /** @maxLength 254 */
   email: string;
   /**
-   * @minLength 12
+   * @minLength 10
    * @maxLength 72
    */
   password: string;
@@ -28,7 +28,8 @@ export interface RegisterRequest {
 export interface UserResponse {
   id: string;
   name: string;
-  age: number;
+  /** @nullable */
+  age: number | null;
   email: string;
   roles: string[];
 }
@@ -37,7 +38,7 @@ export interface LoginRequest {
   /** @maxLength 254 */
   email: string;
   /**
-   * @minLength 12
+   * @minLength 10
    * @maxLength 72
    */
   password: string;
@@ -65,8 +66,9 @@ export interface UpdateUserRequest {
   /**
    * @minimum 0
    * @maximum 130
+   * @nullable
    */
-  age?: number;
+  age?: number | null;
   /** @maxLength 254 */
   email?: string;
 }

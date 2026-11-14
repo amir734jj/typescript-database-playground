@@ -1,50 +1,64 @@
 import { useEffect, useState } from "preact/hooks";
-import { Route, Router, useLocation } from "preact-iso";
-import { healthControllerHealth } from "./api/generated";
-import { RequestStatus } from "./components/request-status";
-import { useRequest } from "./hooks/use-request";
+import type { ComponentChildren } from "preact";
 import {
-  AccountPage,
-  LoginPage,
-  NotFoundPage,
-  ProjectEditorPage,
-  ProjectsPage,
-  RegisterPage,
-  UsersPage,
-} from "./pages";
+  Link,
+  Navigate,
+  NavLink,
+  Outlet,
+  Route,
+  Routes,
+  useNavigate,
+} from "react-router-dom";
+import { healthControllerHealth } from "./api/generated";
+import { RequestStatus, RefreshJwt } from "./components";
+import { useRequest } from "./hooks/use-request";
+import { AccountPage } from "./pages/account";
+import { LoginPage } from "./pages/account/login";
+import { LogoutPage } from "./pages/account/logout";
+import { RegisterPage } from "./pages/account/register";
+import { NotFoundPage } from "./pages/not-found";
+import { ProjectEditorPage } from "./pages/projects/edit";
+import { ProjectsPage } from "./pages/projects";
+import { UsersPage } from "./pages/users";
 import { initializeSession, signOut } from "./services/auth";
 import { selectIsAdmin, useAuthStore } from "./state/auth";
+import hash from 'object-hash';
+
+function NavigationLink({
+  to,
+  end,
+  children,
+}: {
+  to: string;
+  end?: boolean;
+  children: ComponentChildren;
+}) {
+  return (
+    <li class="nav-item">
+      <NavLink
+        to={to}
+        end={end}
+        className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}
+      >
+        {children}
+      </NavLink>
+    </li>
+  );
+}
+
+
+function RequireAuthentication() {
+  const authenticated = useAuthStore((state) => state.session?.user != null);
+  return authenticated ? <Outlet /> : <Navigate to="/account/login" replace />;
+}
 
 export function App() {
   const [ready, setReady] = useState(false);
-  const { path, route } = useLocation();
+  const navigate = useNavigate();
   const user = useAuthStore((state) => state.session?.user);
   const request = useRequest();
   const { busy, runRequest } = request;
   const isAdmin = useAuthStore(selectIsAdmin);
-  const links = [
-    {
-      href: "/projects",
-      label: "Projects",
-      active:
-        path === "/" || path === "/projects" || path.startsWith("/projects/"),
-    },
-    ...(isAdmin
-      ? [
-          {
-            href: "/users",
-            label: "Users",
-            active: path === "/users" || path === "/admin",
-          },
-        ]
-      : []),
-  ];
-  const accountLinks = user
-    ? [{ href: "/account", label: "My account", active: path === "/account" }]
-    : [
-        { href: "/login", label: "Login", active: path === "/login" },
-        { href: "/register", label: "Register", active: path === "/register" },
-      ];
 
   useEffect(() => {
     let active = true;
@@ -58,43 +72,38 @@ export function App() {
 
   return (
     <>
+      {ready && <RefreshJwt />}
       <header class="navbar navbar-expand bg-dark" data-bs-theme="dark">
         <div class="container flex-wrap justify-content-start gap-3">
-          <a class="navbar-brand mb-0 h1" href="/">
+          <Link className="navbar-brand mb-0 h1" to="/">
             API Playground
-          </a>
+          </Link>
           <nav
             class="d-flex flex-grow-1 flex-wrap gap-3"
             aria-label="Main navigation"
           >
             <ul class="navbar-nav flex-wrap gap-2">
-              {links.map((link) => (
-                <li class="nav-item" key={link.href}>
-                  <a
-                    class={`nav-link ${link.active ? "active" : ""}`}
-                    href={link.href}
-                    aria-current={link.active ? "page" : undefined}
-                  >
-                    {link.label}
-                  </a>
-                </li>
-              ))}
+              <NavigationLink to="/projects">Projects</NavigationLink>
+              {isAdmin && <NavigationLink to="/users">Users</NavigationLink>}
             </ul>
             <ul class="navbar-nav flex-wrap align-items-center gap-2 ms-auto">
               <li class="navbar-text">
-                {user ? user.email : "Browsing as a guest"}
+                {user ? user.name : "Browsing as a guest"}
               </li>
-              {accountLinks.map((link) => (
-                <li class="nav-item" key={link.href}>
-                  <a
-                    class={`nav-link ${link.active ? "active" : ""}`}
-                    href={link.href}
-                    aria-current={link.active ? "page" : undefined}
-                  >
-                    {link.label}
-                  </a>
-                </li>
-              ))}
+              {user ? (
+                <NavigationLink to="/account" end>
+                  My account
+                </NavigationLink>
+              ) : (
+                <>
+                  <NavigationLink to="/account/login" end>
+                    Login
+                  </NavigationLink>
+                  <NavigationLink to="/account/register" end>
+                    Register
+                  </NavigationLink>
+                </>
+              )}
               {user && (
                 <li class="nav-item">
                   <button
@@ -103,7 +112,7 @@ export function App() {
                     disabled={busy}
                     onClick={async () => {
                       if (await runRequest(signOut, "Signed out."))
-                        route("/login");
+                        navigate("/account/login");
                     }}
                   >
                     Logout
@@ -138,22 +147,28 @@ export function App() {
         </div>
 
         <RequestStatus {...request} />
-
         <fieldset disabled={busy} class="border-0 p-0 m-0">
           <legend class="visually-hidden">API actions</legend>
           {ready && (
-            <Router key={`${user?.id ?? "guest"}:${isAdmin}`}>
-              <Route path="/" component={ProjectsPage} />
-              <Route path="/projects" component={ProjectsPage} />
-              <Route path="/projects/new" component={ProjectEditorPage} />
-              <Route path="/projects/:id/edit" component={ProjectEditorPage} />
-              <Route path="/login" component={LoginPage} />
-              <Route path="/register" component={RegisterPage} />
-              <Route path="/account" component={AccountPage} />
-              <Route path="/users" component={UsersPage} />
-              <Route path="/admin" component={UsersPage} />
-              <Route default component={NotFoundPage} />
-            </Router>
+            <Routes key={hash({ user: user || "guest", isAdmin })}>
+              <Route path="/" element={<Navigate to="/projects" replace />} />
+              <Route path="projects" element={<Outlet />}>
+                <Route index element={<ProjectsPage />} />
+                <Route path="new" element={<ProjectEditorPage />} />
+                <Route path=":id/edit" element={<ProjectEditorPage />} />
+              </Route>
+              <Route path="account" element={<Outlet />}>
+                <Route path="login" element={<LoginPage />} />
+                <Route path="register" element={<RegisterPage />} />
+                <Route element={<RequireAuthentication />}>
+                  <Route index element={<AccountPage />} />
+                  <Route path="logout" element={<LogoutPage />} />
+                </Route>
+              </Route>
+              <Route path="users" element={<UsersPage />} />
+              <Route path="admin" element={<Navigate to="/users" replace />} />
+              <Route path="*" element={<NotFoundPage />} />
+            </Routes>
           )}
         </fieldset>
       </main>

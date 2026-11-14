@@ -15,6 +15,9 @@ import type {
 } from "../api/generated.ts";
 import { readStoredToken, useAuthStore } from "../state/auth.ts";
 
+let refreshInFlight: Promise<void> | undefined;
+let endingSession = false;
+
 async function login(credentials: LoginRequest, signal?: AbortSignal) {
   const token = await authControllerLogin(credentials, { signal });
   const user = await usersControllerMe({
@@ -48,7 +51,6 @@ export function signIn(credentials: LoginRequest, signal?: AbortSignal) {
 
 export async function register(data: RegisterRequest, signal?: AbortSignal) {
   await authControllerRegister(data, { signal });
-  await login({ email: data.email, password: data.password }, signal);
 }
 
 export async function saveProfile(
@@ -65,28 +67,64 @@ export async function saveProfile(
 }
 
 export async function refreshSession(signal?: AbortSignal) {
-  const { session, setSession } = useAuthStore.getState();
+  signal?.throwIfAborted();
+  if (endingSession) throw new Error("Your session is ending.");
+  if (refreshInFlight) {
+    await refreshInFlight;
+    signal?.throwIfAborted();
+    return;
+  }
+
+  const { session } = useAuthStore.getState();
   if (!session?.user)
     throw new Error("Your session ended. Please sign in again.");
-  const token = await authControllerRefresh({ signal });
-  signal?.throwIfAborted();
-  if (
-    useAuthStore.getState().session?.token.accessToken !==
-    session.token.accessToken
-  ) {
-    throw new Error("Your session changed. Please try again.");
+
+  const refresh = (async () => {
+    const token = await authControllerRefresh({
+      headers: { Authorization: `Bearer ${session.token.accessToken}` },
+    });
+    const current = useAuthStore.getState().session;
+    if (current?.token.accessToken !== session.token.accessToken) {
+      throw new Error("Your session changed. Please try again.");
+    }
+    useAuthStore.getState().setSession({ ...current, token });
+  })();
+  refreshInFlight = refresh;
+  try {
+    await refresh;
+  } finally {
+    if (refreshInFlight === refresh) refreshInFlight = undefined;
   }
-  setSession({ ...session, token });
+  signal?.throwIfAborted();
 }
 
 export async function signOut(signal?: AbortSignal) {
-  await authControllerLogout({ signal });
-  signal?.throwIfAborted();
-  useAuthStore.getState().setSession(null);
+  if (endingSession) throw new Error("Your session is already ending.");
+  endingSession = true;
+  try {
+    if (refreshInFlight) await refreshInFlight;
+    signal?.throwIfAborted();
+    if (!useAuthStore.getState().session?.user) {
+      throw new Error("You must be signed in to sign out.");
+    }
+    await authControllerLogout({ signal });
+    signal?.throwIfAborted();
+    useAuthStore.getState().setSession(null);
+  } finally {
+    endingSession = false;
+  }
 }
 
 export async function deleteAccount(signal?: AbortSignal) {
-  await usersControllerDelete({ signal });
-  signal?.throwIfAborted();
-  useAuthStore.getState().setSession(null);
+  if (endingSession) throw new Error("Your session is already ending.");
+  endingSession = true;
+  try {
+    if (refreshInFlight) await refreshInFlight;
+    signal?.throwIfAborted();
+    await usersControllerDelete({ signal });
+    signal?.throwIfAborted();
+    useAuthStore.getState().setSession(null);
+  } finally {
+    endingSession = false;
+  }
 }

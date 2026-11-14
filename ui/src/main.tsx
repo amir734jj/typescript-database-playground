@@ -1,11 +1,11 @@
 import { render } from "preact";
-import { LocationProvider } from "preact-iso";
+import { BrowserRouter } from "react-router-dom";
 import "bootstrap/dist/css/bootstrap.min.css";
 import { App } from "./app.tsx";
 
 render(
-  <LocationProvider>
+  <BrowserRouter>
     <App />
-  </LocationProvider>,
+  </BrowserRouter>,
   document.getElementById("app")!,
 );

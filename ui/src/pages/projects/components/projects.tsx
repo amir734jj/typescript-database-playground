@@ -1,8 +1,5 @@
-import { zodResolver } from "@hookform/resolvers/zod";
-import { useForm } from "react-hook-form";
-import type { CreateProjectRequest, ProjectResponse } from "../api/generated";
-import { projectSchema } from "../validation";
-import { FieldError, FormField } from "./form-validation";
+import { Link } from "react-router-dom";
+import type { ProjectResponse } from "../../../api/generated";
 
 interface ProjectsProps {
   projects: ProjectResponse[];
@@ -35,9 +32,9 @@ export function Projects({
           </div>
           <div class="d-flex gap-2">
             {userId && (
-              <a href="/projects/new" class="btn btn-primary btn-sm">
+              <Link to="/projects/new" className="btn btn-primary btn-sm">
                 New project
-              </a>
+              </Link>
             )}
             <button
               type="button"
@@ -78,13 +75,13 @@ export function Projects({
                     <td>
                       {project.userId === userId ? (
                         <div class="d-flex gap-2">
-                          <a
-                            href={`/projects/${project.id}/edit`}
-                            class="btn btn-outline-primary btn-sm"
+                          <Link
+                            to={`/projects/${project.id}/edit`}
+                            className="btn btn-outline-primary btn-sm"
                             aria-label={`Edit ${project.name}`}
                           >
                             Edit
-                          </a>
+                          </Link>
                           <button
                             type="button"
                             class="btn btn-outline-danger btn-sm"
@@ -133,69 +130,10 @@ export function Projects({
         </nav>
         {!userId && (
           <p class="text-body-secondary small mt-3 mb-0">
-            <a href="/login">Sign in</a> to create a project.
+            <Link to="/account/login">Sign in</Link> to create a project.
           </p>
         )}
       </div>
     </div>
-  );
-}
-
-export function ProjectForm({
-  project,
-  onSave,
-}: {
-  project: ProjectResponse | null;
-  onSave: (data: CreateProjectRequest) => void;
-}) {
-  const {
-    register,
-    handleSubmit,
-    formState: { errors },
-  } = useForm({
-    resolver: zodResolver(projectSchema),
-    defaultValues: {
-      name: project?.name ?? "",
-      description: project?.description ?? "",
-    },
-  });
-
-  return (
-    <form noValidate onSubmit={handleSubmit(onSave)}>
-      <FormField
-        id="project-name"
-        label="Project name"
-        registration={register("name")}
-        error={errors.name?.message}
-        required
-      />
-      <div class="mb-3">
-        <label class="form-label" for="project-description">
-          Description
-        </label>
-        <textarea
-          id="project-description"
-          class={`form-control ${errors.description ? "is-invalid" : ""}`}
-          {...register("description")}
-          rows={3}
-          aria-invalid={!!errors.description}
-          aria-describedby={
-            errors.description ? "project-description-error" : undefined
-          }
-        />
-        <FieldError
-          id="project-description-error"
-          message={errors.description?.message}
-        />
-      </div>
-      <div class="d-flex gap-2">
-        <button type="submit" class="btn btn-primary">
-          {project ? "Save project" : "Create project"}
-        </button>
-        <a href="/projects" class="btn btn-outline-secondary">
-          Cancel
-        </a>
-      </div>
-    </form>
   );
 }

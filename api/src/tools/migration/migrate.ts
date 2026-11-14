@@ -1,48 +1,24 @@
-import type { QueryInterface } from 'sequelize';
 import type { Sequelize } from 'sequelize-typescript';
-import { SequelizeStorage, Umzug, type MigrationParams } from 'umzug';
-import { discoverMigrations } from './discover-migrations.ts';
+import { PostgresMigrationRunner } from './runners/migration.postgres.ts';
+import { SqliteMigrationRunner } from './runners/migration.sqlite.ts';
+import type { MigrationDirection, MigrationRunner } from './migration.runner.ts';
 
-const migrations = (await discoverMigrations()).map((MigrationClass) => {
-    const migration = new MigrationClass();
-    return {
-        name: MigrationClass.migrationName,
-        up: ({ context }: MigrationParams<QueryInterface>) => migration.up(context),
-        down: ({ context }: MigrationParams<QueryInterface>) => migration.down(context),
-    };
-});
+export { createMigrator } from './migration.runner.ts';
 
-export function createMigrator(sequelize: Sequelize) {
-    const storage = new SequelizeStorage({
-        sequelize,
-        timestamps: true,
-        tableName: 'Migrations',
-    });
-    const migrator = new Umzug({
-        migrations,
-        context: sequelize.getQueryInterface(),
-        storage,
-        logger: console,
-    });
-    return { migrator, storage };
-}
-
-export async function runMigrations(direction: 'up' | 'down', sequelize: Sequelize): Promise<void> {
-    await sequelize.transaction(async () => {
-        const { migrator, storage } = createMigrator(sequelize);
-        const executed = await storage.executed();
-        const missing = executed.filter(
-            (name) => !migrations.some((migration) => migration.name === name),
-        );
-        if (missing.length > 0) {
-            throw new Error(
-                `Restore the source definitions for applied migrations: ${missing.join(', ')}`,
-            );
-        }
-        if (direction === 'up') {
-            await migrator.up();
-        } else {
-            await migrator.down();
-        }
-    });
+export async function runMigrations(
+    direction: MigrationDirection,
+    sequelize: Sequelize,
+): Promise<void> {
+    let runner: MigrationRunner;
+    switch (sequelize.getDialect()) {
+    case 'sqlite':
+        runner = new SqliteMigrationRunner(sequelize);
+        break;
+    case 'postgres':
+        runner = new PostgresMigrationRunner(sequelize);
+        break;
+    default:
+        throw new Error(`Unsupported migration dialect: ${sequelize.getDialect()}`);
+    }
+    await runner.run(direction);
 }

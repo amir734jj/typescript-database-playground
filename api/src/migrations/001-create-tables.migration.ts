@@ -8,7 +8,7 @@ export class CreateTables {
         await database.createTable('users_table', {
             id: { type: DataTypes.UUID, primaryKey: true },
             name: { type: DataTypes.TEXT, allowNull: false },
-            age: { type: DataTypes.INTEGER, allowNull: false },
+            age: { type: DataTypes.INTEGER, allowNull: true },
             email: { type: DataTypes.TEXT, allowNull: false, unique: true },
             password_hash: { type: DataTypes.TEXT, allowNull: true },
             created_at: { type: DataTypes.DATE, allowNull: false },

@@ -16,9 +16,9 @@ export class User extends Model<InferAttributes<User>, InferCreationAttributes<U
     @Column(DataType.TEXT)
     declare name: string;
 
-    @AllowNull(false)
+    @AllowNull(true)
     @Column(DataType.INTEGER)
-    declare age: number;
+    declare age: number | null;
 
     @Unique
     @AllowNull(false)
